@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Student Management Portal</title>
+<meta name="claude:search" content="A working browser copy of a student management desktop app. It has login, dashboard, student search and filter, and an add student form. Sample records reset on reload.">
+<style>
+:root{color-scheme:light;box-sizing:border-box;background:#fff;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+body{margin:0;font:13px "Segoe UI",sans-serif;background:#fff;color:#111}
+header{background:#02182f;color:#fff;padding:14px 16px;display:flex;align-items:center;gap:12px;border-radius:0 0 8px 8px}
+header i{width:42px;height:42px;border-radius:50%;background:#0d99ff}
+header b{font-size:20px;display:block}
+header button{margin-left:auto}
+main{margin:16px}
+#tabs button{border:1px solid #ccc;border-bottom:0;background:#eee}
+#tabs button.on{background:#fff;font-weight:600}
+#view{border:1px solid #ccc;padding:14px;min-height:340px;overflow-x:auto}
+button{padding:6px 14px;border:1px solid #888;background:#eee;color:#111;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.blue{background:#0d99ff;border-color:#0d99ff;color:#fff}
+input,select{padding:7px;border:2px solid #3fa9f5;width:100%;box-sizing:border-box;background:#fff;color:#111}
+.row{display:grid;grid-template-columns:110px 1fr;gap:8px;align-items:center;margin-bottom:8px}
+.cards,.bar{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px;align-items:flex-end}
+.cards div{flex:1 1 160px;padding:12px;border-radius:10px;background:#e8f3ff}
+.cards strong{display:block;font-size:22px;font-weight:600}
+.bar label{flex:1 1 180px}
+table{width:100%;border-collapse:collapse}
+th,td{border:1px solid #999;padding:4px 6px;text-align:left}
+tr.sel{background:#0b66d6;color:#fff}
+footer{display:flex;justify-content:space-between;padding:0 16px 12px}
+.note{background:#e7f7ef;padding:12px;border-radius:8px;margin-top:12px;min-height:80px}
+</style>
+</head>
+<body>
+<header><i></i><div><b>Student Management</b>Student Portal</div><button id="out" onclick="logout()" hidden>Logout</button></header>
+<main><div id="tabs"></div><div id="view"></div></main>
+<footer><span id="status">Welcome! Use the tabs to explore the student records.</span><span id="loaded"></span></footer>
+<script>
+const majors=['Computer Science','Mathematics','Business Administration','Physics','History','Engineering'],grades=['Freshman','Sophomore','Junior','Senior'];
+let S=[['Ava Thompson','ava.thompson@school.edu',0,3,'2002-04-15','2020-08-24'],['Liam Carter','liam.carter@school.edu',1,2,'2003-10-02','2021-01-10'],['Sophia Nguyen','sophia.nguyen@school.edu',2,0,'2005-06-30','2023-08-28'],['Ethan Patel','ethan.patel@school.edu',5,1,'2004-02-18','2022-08-28'],['Mia Lopez','mia.lopez@school.edu',4,3,'2002-12-05','2020-08-24']].map((a,i)=>({id:i,n:a[0],e:a[1],m:majors[a[2]],g:grades[a[3]],b:a[4],d:a[5]}));
+let tab='Dashboard',sel=null,q='',f='',next=5;
+const $=id=>document.getElementById(id),view=$('view');
+const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const time=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+$('loaded').textContent='Loaded at '+time;
+const say=t=>$('status').textContent=t;
+const opts=(a,v)=>a.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('');
+function logout(){
+  $('out').hidden=true;say('Please sign in');q=f='';sel=null;
+  $('tabs').innerHTML='<button class="on">Login</button>';
+  view.innerHTML=`<div class="row">Email<input id="em" oninput="check()"></div><div class="row">Password<input id="pw" oninput="check()"></div><div class="row"><span></span><span><button class="blue" id="go" onclick="login()" disabled>Login</button></span></div><div class="note">Please sign in</div>`;
+}
+function check(){$('go').disabled=!($('em').value.trim()&&$('pw').value.length>=4)}
+function login(){$('out').hidden=false;say('Welcome!');show('Dashboard')}
+function table(list,full){
+  return `<table><tr><th>Name</th><th>Email</th><th>Major</th><th>Grade</th>${full?'<th>Birth Date</th><th>Enrollment</th>':'<th>Enrolled</th>'}</tr>${list.map(s=>`<tr class="${s.id===sel?'sel':''}" onclick="pick(${s.id})"><td>${esc(s.n)}</td><td>${esc(s.e)}</td><td>${s.m}</td><td>${s.g}</td>${full?`<td>${s.b}</td>`:''}<td>${s.d}</td></tr>`).join('')}</table>`;
+}
+function pick(id){sel=id;if(tab==='Students'){$('rm').disabled=false;rows()}else show(tab)}
+function rows(){
+  const k=q.toLowerCase();
+  $('list').innerHTML=table(S.filter(s=>(s.n+'|'+s.e+'|'+s.m).toLowerCase().includes(k)&&(!f||s.m===f)));
+}
+function show(t){
+  tab=t;
+  $('tabs').innerHTML=['Dashboard','Students','Add / Edit'].map(x=>`<button class="${x===t?'on':''}" onclick="show('${x}')">${x}</button>`).join('');
+  if(t==='Dashboard')view.innerHTML=`<div class="cards"><div>Total enrolled<strong>${S.length}</strong></div><div style="background:#fff4e5">Last event<strong>Loaded at ${time}</strong></div><div style="background:#e7f7ef">Current message<strong>${esc($('status').textContent)}</strong></div></div><p>All students</p>${table(S,true)}`;
+  else if(t==='Students'){
+    view.innerHTML=`<div class="bar"><label>Search<input value="${esc(q)}" oninput="q=this.value;rows()"></label><label>Filter by major<select onchange="f=this.value;rows()"><option value=""></option>${opts(majors,f)}</select></label><button onclick="q=f='';show('Students');say('Filters cleared.')">Reset Filters</button><button id="rm" onclick="remove()" ${sel===null?'disabled':''}>Remove Selected</button></div><div id="list"></div>`;rows();
+  }else{
+    const now=new Date(),iso=d=>new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10),dob=new Date(now);dob.setFullYear(now.getFullYear()-18);
+    const r=(l,h)=>`<div class="row">${l}${h}</div>`;
+    view.innerHTML=r('Full Name','<input id="n">')+r('Email','<input id="e">')+r('Major',`<select id="m">${opts(majors)}</select>`)+r('Grade',`<select id="g">${opts(grades)}</select>`)+r('Date of Birth',`<input type="date" id="b" value="${iso(dob)}">`)+r('Enrollment Date',`<input type="date" id="d" value="${iso(now)}">`)+r('',`<span><button onclick="add()">Add Student</button> <button onclick="show('Add / Edit')">Clear</button></span>`);
+  }
+}
+function add(){
+  const s={id:next++};['n','e','m','g','b','d'].forEach(k=>s[k]=$(k).value.trim());
+  if(!s.n||!s.b||!s.d){say('Please fill in name and dates.');return}
+  S.push(s);say('Added '+s.n);show('Add / Edit');
+}
+function remove(){
+  const s=S.find(x=>x.id===sel);if(!s)return;
+  S=S.filter(x=>x!==s);sel=null;say('Removed '+s.n);show('Students');
+}
+logout();say('Welcome! Use the tabs to explore the student records.');
+</script>
+</body>
+</html>
